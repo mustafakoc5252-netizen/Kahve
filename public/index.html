@@ -1,52 +1,471 @@
-51
-Kahvehane Raconu
-4 Oyunculu Canlı Oda
-🧑 🧔 👩 😎 🤠
-🪑 Yeni Masa Kur
-Katıl
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>51 İskambil — Kahvehane Raconu (Multiplayer)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin:0; padding:0; height:100%; width:100%; font-family:'Inter',system-ui,sans-serif; overflow:hidden; background:#0d1612; color:#f8fafc; user-select:none; }
+    .table-theme-emerald { background: radial-gradient(ellipse at 50% 42%, #1d6f4a 0%, #124830 58%, #092619 100%); }
+    .table-theme-burgundy { background: radial-gradient(ellipse at 50% 42%, #7f2234 0%, #501320 58%, #28080f 100%); }
+    .table-theme-navy { background: radial-gradient(ellipse at 50% 42%, #1e4268 0%, #122841 58%, #091524 100%); }
+    .table-theme-walnut { background: radial-gradient(ellipse at 50% 42%, #6d4727 0%, #442b17 58%, #24160b 100%); }
+    .felt-surface::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:0.08; background-image:radial-gradient(#fff 0.7px, transparent 0.7px); background-size:6px 6px; }
+    .istaka-rack { background: linear-gradient(180deg, #5b361a 0%, #452711 48%, #2e1809 50%, #533015 53%, #3b200d 100%); border-top:2px solid #8a562d; box-shadow:inset 0 4px 10px rgba(0,0,0,0.45), 0 -4px 16px rgba(0,0,0,0.5); }
+    .istaka-row { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:3px; padding:4px 6px; border-bottom:3px solid #231105; background:linear-gradient(180deg,rgba(0,0,0,0.22) 0%,rgba(255,255,255,0.03) 100%); min-height:66px; align-items:center; touch-action:none; }
+    @media (min-width:640px){ .istaka-row{ gap:6px; padding:6px 12px; min-height:88px; } }
+    .playing-card { position:relative; width:100%; max-width:60px; height:58px; margin:0 auto; border-radius:6px; background:linear-gradient(145deg,#fff 0%,#f1f5f9 100%); border:1.5px solid #cbd5e1; box-shadow:0 2px 5px rgba(0,0,0,0.38); display:flex; flex-direction:column; justify-content:space-between; padding:2px 3px; cursor:grab; touch-action:none; transition:transform 0.1s ease; }
+    @media (min-width:640px){ .playing-card{ height:78px; border-radius:8px; padding:4px 5px; } }
+    .playing-card.red{ color:#dc2626; } .playing-card.black{ color:#0f172a; }
+    .playing-card.joker{ background:linear-gradient(145deg,#fef3c7 0%,#fde68a 60%,#fbbf24 100%); border-color:#d97706; color:#78350f; }
+    .playing-card.is-okey{ background:linear-gradient(145deg,#fffbeb 0%,#fde68a 100%); border:2px solid #f59e0b; box-shadow:0 0 8px rgba(245,158,11,0.55); }
+    .playing-card.is-gosterge{ border-color:#38bdf8; box-shadow:0 0 8px rgba(56,189,248,0.65); }
+    .playing-card.selected{ transform:translateY(-6px) scale(1.06); border:2.5px solid #f59e0b; z-index:25; }
+    .playing-card.pile-card{ width:54px; height:76px; max-width:none; padding:4px 5px; border-radius:8px; cursor:pointer; }
+    @media (min-width:640px){ .playing-card.pile-card{ width:62px; height:88px; } }
+    .drag-ghost{ position:fixed; width:52px; height:72px; pointer-events:none; z-index:9999; transform:translate(-50%,-65%) scale(1.12) rotate(-4deg); box-shadow:0 14px 28px rgba(0,0,0,0.6); }
+    .drop-target-slot{ outline:2.5px dashed #38bdf8 !important; border-radius:7px; background:rgba(56,189,248,0.18) !important; }
+    .discard-drop-active{ outline:3px dashed #fbbf24 !important; outline-offset:4px; border-radius:12px; background:rgba(251,191,36,0.22) !important; transform:scale(1.06); }
+    .card-rank{ font-size:11px; font-weight:900; line-height:1; } .card-suit-sm{ font-size:9px; line-height:1; } .card-suit-lg{ font-size:18px; line-height:1; align-self:center; }
+    .pile-card .card-rank{ font-size:13px; } .pile-card .card-suit-sm{ font-size:11px; } .pile-card .card-suit-lg{ font-size:23px; }
+    .okey-tag,.gost-tag{ position:absolute; top:-5px; right:-3px; color:#fff; font-size:6px; font-weight:900; padding:1px 3px; border-radius:4px; }
+    .okey-tag{ background:#d97706; } .gost-tag{ background:#0284c7; }
+    .card-back{ width:54px; height:76px; border-radius:8px; background:repeating-linear-gradient(45deg,#991b1b,#991b1b 5px,#b91c1c 5px,#b91c1c 10px); border:2px solid #fef3c7; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    @media (min-width:640px){ .card-back{ width:62px; height:88px; } }
+    .slot-empty{ width:100%; max-width:60px; height:58px; margin:0 auto; border-radius:6px; border:1px dashed rgba(255,255,255,0.14); }
+    @media (min-width:640px){ .slot-empty{ height:78px; } }
+    .reveal-card{ position:relative; width:24px; height:34px; border-radius:4px; background:#fff; display:inline-flex; flex-direction:column; align-items:center; justify-content:center; font-size:9px; font-weight:900; line-height:1; flex-shrink:0; }
+    .reveal-card.red{ color:#dc2626; } .reveal-card.black{ color:#0f172a; } .reveal-card.joker{ background:#fde68a; color:#78350f; }
+    .reveal-card.is-per{ opacity:0.48; filter:grayscale(20%); border:1px solid #34d399; }
+    .reveal-card.is-loose{ opacity:1; border:2px solid #f43f5e; box-shadow:0 0 6px rgba(244,63,94,0.65); }
+    .reveal-card.is-real-okey{ opacity:1 !important; filter:none !important; background:linear-gradient(145deg,#fef3c7 0%,#fbbf24 100%) !important; border:2px solid #d97706 !important; }
+    .reveal-okey-badge{ position:absolute; top:-5px; right:-4px; background:#d97706; color:#fff; font-size:5.5px; font-weight:900; padding:0.5px 2px; border-radius:3px; line-height:1.1; }
+    @keyframes slapShake{ 0%,100%{transform:translate(0,0)} 20%{transform:translate(-14px,5px) rotate(-5deg)} 40%{transform:translate(14px,-5px) rotate(5deg)} 60%{transform:translate(-8px,3px) rotate(-3deg)} 80%{transform:translate(8px,-3px) rotate(3deg)} }
+    .shake-now{ animation:slapShake 0.35s ease-out; }
+    @keyframes slapPop{ 0%{transform:scale(2.2) rotate(-25deg);opacity:0} 35%{transform:scale(1) rotate(8deg);opacity:1} 100%{transform:scale(0.85) translateY(-18px);opacity:0} }
+    .slap-fx{ animation:slapPop 0.55s ease-out forwards; }
+    @keyframes pulseRing{ 0%{box-shadow:0 0 0 0 rgba(251,191,36,0.75)} 70%{box-shadow:0 0 0 9px rgba(251,191,36,0)} 100%{box-shadow:0 0 0 0 rgba(251,191,36,0)} }
+    .turn-glow{ animation:pulseRing 1.5s infinite; }
+    @keyframes crownFloat{ 0%,100%{transform:translateY(0)} 50%{transform:translateY(-3px)} }
+    .crown-float{ animation:crownFloat 2s ease-in-out infinite; }
+  </style>
+</head>
+<body class="h-[100dvh] w-full flex flex-col">
 
-Oda Kodu (Arkadaşlarına At!)
-----
+  <!-- LOBBY SCREEN -->
+  <div id="lobbyScreen" class="felt-surface table-theme-emerald fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-slate-900/90 border border-amber-400/40 shadow-2xl p-6 backdrop-blur-md">
+      <div class="text-center mb-5">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500 text-slate-950 font-black text-2xl flex items-center justify-center shadow-lg mb-2">51</div>
+        <h1 class="text-xl font-black text-amber-300">Kahvehane Raconu</h1>
+        <p class="text-xs text-slate-300 mt-0.5">4 Oyunculu Canlı Oda</p>
+      </div>
 
-▶️ Oyunu Başlat (4 Kişi) 🤖 Eksik Koltukları Botla Doldur & Başla
-51
-Oda: ----
-Raund 1/10
-⏱ 30s
-🎨 🔔 🔊
-Yeşil Çuha Bordo Kadife Gece Mavisi Antik Ceviz
+      <div id="lobbyAuth">
+        <input id="playerNameInput" maxlength="14" placeholder="Adın (ör. Ahmet)" class="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/20 text-sm font-semibold placeholder:text-white/40 focus:outline-none focus:border-amber-400 mb-3" />
+        <div class="flex justify-center gap-2 mb-4" id="avatarPicker">
+          <button data-av="🧑" class="av-btn w-10 h-10 rounded-xl bg-amber-500/30 border-2 border-amber-400 text-xl">🧑</button>
+          <button data-av="🧔" class="av-btn w-10 h-10 rounded-xl bg-white/10 border border-white/15 text-xl">🧔</button>
+          <button data-av="👩" class="av-btn w-10 h-10 rounded-xl bg-white/10 border border-white/15 text-xl">👩</button>
+          <button data-av="😎" class="av-btn w-10 h-10 rounded-xl bg-white/10 border border-white/15 text-xl">😎</button>
+          <button data-av="🤠" class="av-btn w-10 h-10 rounded-xl bg-white/10 border border-white/15 text-xl">🤠</button>
+        </div>
 
+        <button id="createRoomBtn" class="w-full py-2.5 rounded-xl font-black text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow mb-3 transition">
+          🪑 Yeni Masa Kur
+        </button>
 
-🔥 +1 FİNAL — %100 KUPA (×5)!
-Bekleniyor...
-♣ ×2·♦ ×3·♠ ×4·♥ ×5
+        <div class="flex gap-2">
+          <input id="roomCodeInput" maxlength="4" inputmode="numeric" placeholder="Oda Kodu" class="flex-1 px-3 py-2.5 rounded-xl bg-white/10 border border-white/20 text-center text-sm font-black tracking-widest placeholder:tracking-normal placeholder:text-white/40 focus:outline-none focus:border-amber-400" />
+          <button id="joinRoomBtn" class="px-4 py-2.5 rounded-xl font-black text-sm bg-amber-500 hover:bg-amber-400 text-slate-950 transition">
+            Katıl
+          </button>
+        </div>
+        <div id="lobbyErr" class="text-xs text-rose-300 font-bold text-center mt-2 h-4"></div>
+      </div>
 
-Okey: —
-51
-48
-Deste
-Boş
-Yerden
+      <div id="lobbyRoom" class="hidden text-center">
+        <div class="text-[11px] text-slate-300 font-semibold">Oda Kodu (Arkadaşlarına At!)</div>
+        <div id="roomCodeDisplay" class="text-4xl font-black tracking-[0.22em] text-amber-300 my-1">----</div>
+        <div id="lobbyPlayers" class="space-y-1.5 my-4 text-left"></div>
+        <button id="startMatchBtn" class="w-full py-2.5 rounded-xl font-black text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow mb-2 transition">
+          ▶️ Oyunu Başlat (4 Kişi)
+        </button>
+        <button id="fillBotsBtn" class="w-full py-2 rounded-xl font-bold text-xs bg-white/10 hover:bg-white/20 border border-white/20 text-amber-100 transition">
+          🤖 Eksik Koltukları Botla Doldur & Başla
+        </button>
+      </div>
+    </div>
+  </div>
 
+  <!-- GAME TABLE -->
+  <div id="tableRoot" class="felt-surface table-theme-emerald relative flex-1 flex flex-col justify-between overflow-hidden">
+    <header class="relative z-20 flex items-center justify-between px-2.5 py-1.5 bg-black/40 backdrop-blur-md border-b border-white/10">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-7 h-7 rounded-lg bg-amber-500 text-slate-950 font-black flex items-center justify-center text-xs shadow">51</div>
+        <div class="leading-tight truncate">
+          <div class="text-xs font-extrabold text-amber-200 truncate" id="headerCode">Oda: ----</div>
+          <div class="text-[9.5px] text-white/75 truncate" id="roundBadge">Raund 1/10</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1">
+        <div id="turnTimerBadge" class="px-2 py-0.5 rounded-lg text-[11px] font-black bg-slate-900/80 border border-amber-400/40 text-amber-200">⏱ <span id="turnTimerVal">30</span>s</div>
+        <button id="themeBtn" class="px-1.5 py-1 rounded-lg text-[11px] bg-white/10 border border-white/15">🎨</button>
+        <button id="bellBtn" class="px-1.5 py-1 rounded-lg text-[11px] bg-amber-500/20 text-amber-200 border border-amber-400/40">🔔</button>
+        <button id="muteBtn" class="w-7 h-7 rounded-lg bg-white/10 border border-white/15 text-[11px]">🔊</button>
+      </div>
+    </header>
 
-✨ Gösterge (-10×) 💎 Çift Okey (-20×) 🔥 Okey Dön 🌀 Tur ↕ Per Diz 👯 Çift Taş At
-Raund Bitti!
+    <div id="themePicker" class="hidden absolute top-11 right-2.5 z-40 bg-slate-900/95 border border-amber-400/40 rounded-xl p-2 shadow-2xl">
+      <div class="grid grid-cols-2 gap-1.5">
+        <button data-theme="emerald" class="theme-opt px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-800">Yeşil Çuha</button>
+        <button data-theme="burgundy" class="theme-opt px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-rose-900">Bordo Kadife</button>
+        <button data-theme="navy" class="theme-opt px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-900">Gece Mavisi</button>
+        <button data-theme="walnut" class="theme-opt px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-900">Antik Ceviz</button>
+      </div>
+    </div>
 
+    <main class="relative z-10 flex-1 flex flex-col justify-between px-2 py-1.5 overflow-hidden">
+      <div class="flex justify-center"><div id="opp-top" class="relative"></div></div>
+      <div class="flex items-center justify-between gap-1.5 flex-1 min-h-0 my-1">
+        <div id="opp-left" class="relative shrink-0"></div>
+        <div class="flex-1 flex flex-col items-center justify-center gap-2 min-w-0">
+          <div id="finalRoundBanner" class="hidden px-3 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black shadow animate-pulse">🔥 +1 FİNAL — %100 KUPA (×5)!</div>
+          <div id="statusToast" class="px-3 py-1 rounded-full bg-black/55 border border-amber-400/35 text-[10.5px] font-semibold text-amber-100 text-center max-w-full truncate">Bekleniyor...</div>
+          <div class="flex items-center gap-1.5 text-[9px] font-bold bg-black/35 px-2.5 py-0.5 rounded-full border border-white/10">
+            <span id="mult-clubs">♣ ×2</span>·<span id="mult-diamonds">♦ ×3</span>·<span id="mult-spades">♠ ×4</span>·<span id="mult-hearts">♥ ×5</span>
+          </div>
+          <div class="flex items-start justify-center gap-3 sm:gap-5">
+            <div class="flex flex-col items-center gap-1">
+              <div id="gostergeWrap"></div>
+              <span id="okeyLabel" class="text-[9px] font-extrabold text-amber-300 bg-black/45 px-1.5 py-0.5 rounded border border-amber-400/30">Okey: —</span>
+            </div>
+            <button id="deckBtn" class="flex flex-col items-center gap-1 active:scale-95 transition">
+              <div class="card-back"><div class="text-center"><div class="text-amber-200 font-black text-sm leading-none">51</div><div id="deckCount" class="text-[10px] text-amber-100 font-bold">48</div></div></div>
+              <span class="text-[10px] font-bold text-white/85">Deste</span>
+            </button>
+            <button id="discardPileBtn" class="flex flex-col items-center gap-1 active:scale-95 transition">
+              <div id="topDiscardWrap" class="w-[54px] h-[76px] sm:w-[62px] sm:h-[88px] rounded-lg border-2 border-dashed border-white/30 bg-black/25 flex items-center justify-center"><span class="text-[10px] text-white/40">Boş</span></div>
+              <span class="text-[10px] font-bold text-white/85">Yerden</span>
+            </button>
+          </div>
+        </div>
+        <div id="opp-right" class="relative shrink-0"></div>
+      </div>
+    </main>
 
-👋 Kaybedene Ceza Vakti!
-⏱ 5sKombo: 0x
-Tokadı Yapıştır!
-👋 Tokat 🩴 Terlik 🫖 Tepsi
-😎
+    <!-- 2-ROW WOODEN ISTAKA -->
+    <section class="istaka-rack relative z-20 pt-1.5 pb-2">
+      <div class="flex flex-wrap items-center justify-between gap-1 px-2 mb-1">
+        <div id="meBadge" class="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/40 border border-white/15"></div>
+        <div class="flex items-center gap-1 flex-wrap justify-end">
+          <button id="gostergeBtn" class="hidden px-2 py-1 rounded-lg text-[10px] font-black bg-sky-500 text-white animate-pulse">✨ Gösterge (-10×)</button>
+          <button id="doubleOkeyBtn" class="hidden px-2 py-1 rounded-lg text-[10px] font-black bg-amber-400 text-slate-950 animate-pulse">💎 Çift Okey (-20×)</button>
+          <button id="okeyDonBtn" class="px-2 py-1 rounded-lg text-[10px] font-black bg-orange-500/85 text-white disabled:opacity-35">🔥 Okey Dön</button>
+          <button id="turBtn" class="px-2 py-1 rounded-lg text-[10px] font-black bg-fuchsia-600/85 text-white disabled:opacity-35">🌀 Tur</button>
+          <button id="autoGroupBtn" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-600/80 text-white">↕ Per Diz</button>
+          <button id="ciftModeBtn" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-white/10 text-amber-100 border border-white/20">👯 Çift</button>
+          <button id="discardBtn" class="px-2 py-1 rounded-lg text-[10px] font-extrabold bg-amber-500 text-slate-950 disabled:opacity-40">Taş At</button>
+        </div>
+      </div>
+      <div id="istakaRowTop" class="istaka-row"></div>
+      <div id="istakaRowBottom" class="istaka-row"></div>
+    </section>
+  </div>
 
+  <!-- MODAL (RESULTS / SLAP / VOTE / FINAL) -->
+  <div id="phaseModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="phaseModalCard" class="w-full max-w-md rounded-2xl bg-slate-900 border border-amber-400/40 shadow-2xl p-4 max-h-[88vh] overflow-y-auto">
+      <div id="modalResults" class="hidden">
+        <h2 class="text-xl font-black text-amber-300 text-center" id="resTitle">Raund Bitti!</h2>
+        <p class="text-xs text-slate-300 text-center mb-3" id="resSub"></p>
+        <div id="resTable" class="space-y-1.5 mb-3"></div>
+        <button id="toSlapBtn" class="w-full py-2.5 rounded-xl font-black text-sm bg-rose-600 hover:bg-rose-500 text-white">👋 Kaybedene Ceza Vakti!</button>
+      </div>
+      <div id="modalSlap" class="hidden text-center">
+        <div class="flex justify-between text-xs font-bold mb-2"><span class="text-rose-300">⏱ <span id="slapTimer">5</span>s</span><span class="text-amber-300">Kombo: <span id="slapCombo">0</span>x</span></div>
+        <h3 class="text-lg font-black mb-2" id="slapHeading">Tokadı Yapıştır!</h3>
+        <div class="flex justify-center gap-2 mb-3">
+          <button data-weapon="👋" class="w-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/30 border-2 border-amber-400">👋 Tokat</button>
+          <button data-weapon="🩴" class="w-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 border border-white/15">🩴 Terlik</button>
+          <button data-weapon="🫖" class="w-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 border border-white/15">🫖 Tepsi</button>
+        </div>
+        <button id="slapTarget" class="relative mx-auto w-32 h-32 rounded-full bg-slate-800 border-4 border-rose-500/70 flex items-center justify-center text-6xl active:scale-90 transition">
+          <span id="slapFace">😎</span><div id="slapFxLayer" class="absolute inset-0 pointer-events-none flex items-center justify-center"></div>
+        </button>
+        <div id="slapQuip" class="text-xs font-bold text-amber-200 mt-2 h-5"></div>
+        <button id="toVoteBtn" class="hidden mt-2 w-full py-2.5 rounded-xl font-black text-sm bg-amber-500 text-slate-950">🏷️ Devam Et</button>
+      </div>
+      <div id="modalVote" class="hidden">
+        <h3 class="text-lg font-black text-center mb-1" id="voteHeading">Lakap Oylaması</h3>
+        <p class="text-[11px] text-slate-300 text-center mb-3" id="voteSub"></p>
+        <div id="nickOptions" class="space-y-2 mb-3"></div>
+        <div id="voteResultBox" class="hidden p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-xs text-center font-bold mb-3"></div>
+        <button id="nextRoundBtn" class="hidden w-full py-2.5 rounded-xl font-black text-sm bg-emerald-600 text-white">▶️ Yeni Raund</button>
+      </div>
+      <div id="modalFinal" class="hidden text-center">
+        <div class="text-5xl mb-2">🏆</div>
+        <h2 class="text-2xl font-black text-amber-300 mb-3" id="finalTitle">Şampiyon!</h2>
+        <div id="finalStandings" class="space-y-1.5 mb-4 text-left"></div>
+        <button id="restartMatchBtn" class="w-full py-2.5 rounded-xl font-black text-sm bg-emerald-600 text-white">🔄 Yeni 10+1 Oyun</button>
+      </div>
+    </div>
+  </div>
 
-🏷️ Devam Et
-Lakap Oylaması
+  <script>
+    const socket = io();
+    let S = null; // latest server public state
+    let selectedAvatar = '🧑';
+    let selectedCardId = null;
+    let slapWeapon = '👋';
+    let isMuted = false;
+    let audioCtx = null;
 
+    function ensureAudio(){ if(!audioCtx){ const AC=window.AudioContext||window.webkitAudioContext; if(AC) audioCtx=new AC(); } if(audioCtx&&audioCtx.state==='suspended') audioCtx.resume(); }
+    function noiseBuf(sec){ const l=Math.floor(audioCtx.sampleRate*sec), b=audioCtx.createBuffer(1,l,audioCtx.sampleRate), d=b.getChannelData(0); for(let i=0;i<l;i++) d[i]=Math.random()*2-1; return b; }
+    function tone(f,dur=0.07,type='sine',g=0.09){ if(isMuted) return; try{ ensureAudio(); const o=audioCtx.createOscillator(), gn=audioCtx.createGain(); o.type=type; o.frequency.value=f; gn.gain.setValueAtTime(g,audioCtx.currentTime); gn.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur); o.connect(gn); gn.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+dur);}catch(e){} }
+    function playCard(){ tone(480+Math.random()*120,0.04,'triangle',0.06); }
+    function playTick(u){ if(isMuted)return; try{ ensureAudio(); const src=audioCtx.createBufferSource(); src.buffer=noiseBuf(0.018); const fl=audioCtx.createBiquadFilter(); fl.type='bandpass'; fl.frequency.value=u?3800:2800; const g=audioCtx.createGain(); g.gain.setValueAtTime(u?0.16:0.1,audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.018); src.connect(fl); fl.connect(g); g.connect(audioCtx.destination); src.start(); }catch(e){} }
+    function playWeapon(w){
+      if(isMuted)return; try{ ensureAudio(); const now=audioCtx.currentTime;
+        if(w==='🫖'){ [740,1185,1690].forEach((f,i)=>{ const o=audioCtx.createOscillator(),g=audioCtx.createGain(); o.type='triangle'; o.frequency.value=f; g.gain.setValueAtTime(0.14/(i+1),now); g.gain.exponentialRampToValueAtTime(0.001,now+0.4); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(now+0.42); }); }
+        else if(w==='🩴'){ const o=audioCtx.createOscillator(),g=audioCtx.createGain(); o.type='triangle'; o.frequency.setValueAtTime(420,now); o.frequency.exponentialRampToValueAtTime(115,now+0.085); g.gain.setValueAtTime(0.5,now); g.gain.exponentialRampToValueAtTime(0.001,now+0.09); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(now+0.1); const s=audioCtx.createBufferSource(); s.buffer=noiseBuf(0.08); const fl=audioCtx.createBiquadFilter(); fl.type='bandpass'; fl.frequency.value=1200; const g2=audioCtx.createGain(); g2.gain.setValueAtTime(0.55,now); g2.gain.exponentialRampToValueAtTime(0.001,now+0.075); s.connect(fl); fl.connect(g2); g2.connect(audioCtx.destination); s.start(); }
+        else { const s=audioCtx.createBufferSource(); s.buffer=noiseBuf(0.08); const hp=audioCtx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=1800; const g=audioCtx.createGain(); g.gain.setValueAtTime(0.6,now); g.gain.exponentialRampToValueAtTime(0.001,now+0.07); s.connect(hp); hp.connect(g); g.connect(audioCtx.destination); s.start(); tone(170,0.09,'sine',0.35); }
+      }catch(e){}
+    }
 
+    // Lobby controls
+    document.querySelectorAll('.av-btn').forEach(b=>b.addEventListener('click',()=>{ selectedAvatar=b.dataset.av; document.querySelectorAll('.av-btn').forEach(x=>x.className='av-btn w-10 h-10 rounded-xl bg-white/10 border border-white/15 text-xl'); b.className='av-btn w-10 h-10 rounded-xl bg-amber-500/30 border-2 border-amber-400 text-xl'; }));
+    document.getElementById('createRoomBtn').addEventListener('click',()=>socket.emit('createRoom',{name:document.getElementById('playerNameInput').value, avatar:selectedAvatar}));
+    document.getElementById('joinRoomBtn').addEventListener('click',()=>socket.emit('joinRoom',{code:document.getElementById('roomCodeInput').value, name:document.getElementById('playerNameInput').value, avatar:selectedAvatar}));
+    document.getElementById('fillBotsBtn').addEventListener('click',()=>socket.emit('fillWithBots'));
+    document.getElementById('startMatchBtn').addEventListener('click',()=>socket.emit('startGame'));
+    socket.on('err',(m)=>{ document.getElementById('lobbyErr').textContent=m; });
 
-▶️ Yeni Raund
-🏆
-Şampiyon!
+    function isRealOkey(c){ return S && !c.isJoker && c.suit===S.okeySuit && c.num===S.okeyNum; }
+    function isGost(c){ return S && S.gosterge && !c.isJoker && c.suit===S.gosterge.suit && c.num===S.gosterge.num; }
 
-🔄 Yeni 10+1 Oyun
+    function cardHTML(c, extra='', slotIdx=null){
+      const wild=isRealOkey(c), g=isGost(c), sel=(c.id===selectedCardId && !extra.includes('pile-card') && !extra.includes('drag-ghost'));
+      const cls=['playing-card',c.color,wild?'is-okey':'',g?'is-gosterge':'',sel?'selected':'',extra].filter(Boolean).join(' ');
+      const sa=slotIdx!==null?`data-slot="${slotIdx}"`:'';
+      if(c.isJoker) return `<div class="${cls}" data-id="${c.id}" ${sa}><span class="okey-tag">JOKER</span><div class="card-rank">JK</div><div class="card-suit-lg">★</div><div class="card-rank self-end rotate-180">JK</div></div>`;
+      return `<div class="${cls}" data-id="${c.id}" ${sa}>${wild?'<span class="okey-tag">OKEY</span>':(g?'<span class="gost-tag">GÖST</span>':'')}<div class="flex items-center gap-0.5 leading-none"><span class="card-rank">${c.rank}</span><span class="card-suit-sm">${c.sym}</span></div><div class="card-suit-lg">${c.sym}</div><div class="card-rank self-end rotate-180">${c.rank}</div></div>`;
+    }
+
+    function renderOpp(elId, p){
+      const el=document.getElementById(elId);
+      if(!p){ el.innerHTML=''; return; }
+      const nick=p.nickname?S.nicknames.find(n=>n.id===p.nickname):null;
+      const glow=(S.currentTurn===p.idx && S.phase==='playing')?'turn-glow border-amber-400':'border-white/15';
+      el.innerHTML=`<div class="flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-2xl bg-black/40 border ${glow} min-w-[72px]">
+        <div class="text-xl">${p.avatar} ${S.kingIdx===p.idx?'<span class="crown-float inline-block text-xs">👑</span>':''}</div>
+        <div class="text-[10.5px] font-bold truncate max-w-[72px]">${p.name}</div>
+        <div class="text-[9px] text-amber-200 font-bold">${p.score} pt</div>
+        <div class="text-[8.5px] text-white/75">🃏 ${p.cardCount} · 💰${p.chips}</div>
+        ${nick?`<div class="text-[8.5px] text-rose-300 font-bold">${nick.icon} ${nick.label}</div>`:''}
+        <div id="bubble-${p.idx}" class="hidden absolute -bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap bg-amber-100 text-slate-900 text-[10px] font-bold px-2 py-0.5 rounded-full shadow z-30"></div>
+      </div>`;
+    }
+
+    function render(){
+      if(!S) return;
+      // Lobby vs Table
+      document.getElementById('lobbyScreen').classList.toggle('hidden', S.phase!=='lobby');
+      if(S.phase==='lobby'){
+        document.getElementById('lobbyAuth').classList.add('hidden');
+        document.getElementById('lobbyRoom').classList.remove('hidden');
+        document.getElementById('roomCodeDisplay').textContent=S.code;
+        document.getElementById('lobbyPlayers').innerHTML=S.players.map(p=>`<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-white/10 text-xs font-bold"><span>${p.avatar} ${p.name}</span><span class="text-emerald-300">${p.idx===0?'Masa Sahibi':'Hazır'}</span></div>`).join('');
+        return;
+      }
+
+      document.getElementById('tableRoot').className=`felt-surface table-theme-${S.theme} relative flex-1 flex flex-col justify-between overflow-hidden`;
+      document.getElementById('headerCode').textContent=`Oda: ${S.code}`;
+      document.getElementById('roundBadge').textContent=S.round===S.totalRounds?`FİNAL (+1) · ♥ Kupa ×5`:`Raund ${S.round}/10 · ${S.okeySuitSym} ${S.okeySuitName} ×${S.multiplier}`;
+      document.getElementById('finalRoundBanner').classList.toggle('hidden', S.round!==S.totalRounds);
+      document.getElementById('statusToast').textContent=S.statusMsg;
+      document.getElementById('turnTimerVal').textContent=Math.max(0,S.turnTimeLeft);
+      ['clubs','diamonds','spades','hearts'].forEach(id=>{ document.getElementById(`mult-${id}`).className=id===S.okeySuit?'text-amber-300 font-black underline':'opacity-45'; });
+
+      if(S.gosterge) document.getElementById('gostergeWrap').innerHTML=cardHTML(S.gosterge,'pile-card');
+      document.getElementById('okeyLabel').textContent=`Okey: ${S.okeySuitSym}${S.okeyRank} (×${S.multiplier})`;
+      document.getElementById('deckCount').textContent=S.deckCount;
+      document.getElementById('topDiscardWrap').innerHTML=S.topDiscard?cardHTML(S.topDiscard,'pile-card'):'<span class="text-[10px] text-white/40">Boş</span>';
+
+      // Relative seating (me at bottom, clockwise around table)
+      const me=S.meIdx;
+      renderOpp('opp-left', S.players[(me+1)%4]);
+      renderOpp('opp-top', S.players[(me+2)%4]);
+      renderOpp('opp-right', S.players[(me+3)%4]);
+
+      const mp=S.players[me];
+      const mn=mp.nickname?S.nicknames.find(n=>n.id===mp.nickname):null;
+      document.getElementById('meBadge').innerHTML=`<span class="text-xs">${mp.avatar}</span><span class="text-[11px] font-extrabold text-amber-200">${mp.name}</span>${S.kingIdx===me?'<span>👑</span>':''}<span class="text-[10px] font-bold text-amber-300">${mp.score} pt</span><span class="text-[10px] text-emerald-300 font-bold">💰${mp.chips}</span>${mn?`<span class="text-[9px] bg-rose-500/35 text-rose-200 px-1 rounded font-bold">${mn.icon} ${mn.label}</span>`:''}`;
+
+      // 2-row Istaka
+      const hand=S.myHand;
+      let top='', bot='';
+      for(let i=0;i<8;i++) top+=i<hand.length?cardHTML(hand[i],'',i):`<div class="slot-empty" data-slot="${i}"></div>`;
+      for(let i=8;i<16;i++) bot+=i<hand.length?cardHTML(hand[i],'',i):`<div class="slot-empty" data-slot="${i}"></div>`;
+      document.getElementById('istakaRowTop').innerHTML=top;
+      document.getElementById('istakaRowBottom').innerHTML=bot;
+
+      document.querySelectorAll('.istaka-row .playing-card').forEach(el=>{
+        el.addEventListener('pointerdown',(e)=>beginDrag(e, Number(el.dataset.id), Number(el.dataset.slot)));
+      });
+
+      const okCnt=hand.filter(isRealOkey).length;
+      const myMeta=S.myMeta||{};
+      document.getElementById('gostergeBtn').classList.toggle('hidden', !(hand.some(isGost)&&!myMeta.showedGosterge&&!myMeta.everDrew&&S.phase==='playing'));
+      document.getElementById('doubleOkeyBtn').classList.toggle('hidden', !(okCnt>=2&&!myMeta.showedDoubleOkey&&S.phase==='playing'));
+      document.getElementById('okeyDonBtn').disabled=!(okCnt>=1&&S.phase==='playing');
+      document.getElementById('okeyDonBtn').textContent=myMeta.okeyDonuyor?'🔥 Dönüyor (Gizli)':'🔥 Okey Dön';
+      document.getElementById('turBtn').disabled=!(okCnt>=2&&S.phase==='playing');
+      document.getElementById('turBtn').textContent=myMeta.turMode?'🌀 Tur (Gizli)':'🌀 Tur';
+      document.getElementById('ciftModeBtn').textContent=myMeta.goingCift?'👯 Çift: Açık':'👯 Çift';
+      document.getElementById('discardBtn').disabled=!(S.phase==='playing'&&S.currentTurn===me&&S.hasDrawn&&selectedCardId!==null);
+
+      // Phase Modals
+      const modal=document.getElementById('phaseModal');
+      const showModal=['results','slap','vote','final'].includes(S.phase);
+      modal.classList.toggle('hidden',!showModal);
+      ['modalResults','modalSlap','modalVote','modalFinal'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+
+      if(S.phase==='results' && S.lastResults){
+        document.getElementById('modalResults').classList.remove('hidden');
+        const w=S.players[S.lastWinnerIdx];
+        document.getElementById('resTitle').textContent=`${w.name} Bitirdi!`;
+        document.getElementById('resSub').textContent=`${S.okeySuitSym} ${S.okeySuitName} ×${S.multiplier} · +${S.lastResults.prize} çip${S.lastResults.taxNote}`;
+        document.getElementById('resTable').innerHTML=S.lastResults.results.map(r=>{
+          const isW=r.idx===S.lastWinnerIdx;
+          const mini=(c,isLoose)=>{ const ro=isRealOkey(c); return `<span class="reveal-card ${c.color} ${ro?'is-real-okey':(isLoose?'is-loose':'is-per')}">${ro?'<span class="reveal-okey-badge">OK</span>':''}<span>${c.isJoker?'JK':c.rank}</span><span style="font-size:8px">${c.isJoker?'★':c.sym}</span></span>`; };
+          const pHtml=r.melds.map(m=>`<div class="inline-flex items-center gap-[2px] pr-1.5 mr-1 border-r border-emerald-400/35">${m.map(c=>mini(c,false)).join('')}</div>`).join('');
+          const lHtml=r.looseCards.map(c=>mini(c,!isW)).join('');
+          return `<div class="px-2.5 py-2 rounded-xl border ${isW?'bg-emerald-500/20 border-emerald-400/50':'bg-white/5 border-white/10'}">
+            <div class="flex justify-between text-xs font-bold mb-1"><span>${r.avatar} ${r.name} ${r.caughtOkey?'<span class="text-[9px] px-1 bg-rose-600 rounded">YAKALANDI</span>':''}</span><span class="${isW?'text-emerald-300':'text-amber-200'}">${r.label}</span></div>
+            <div class="flex flex-wrap gap-1 pt-1 border-t border-white/10">${pHtml}${lHtml}</div>
+          </div>`;
+        }).join('');
+      } else if(S.phase==='slap'){
+        document.getElementById('modalSlap').classList.remove('hidden');
+        const loser=S.players[S.lastLoserIdx];
+        document.getElementById('slapHeading').textContent=`${loser.name}'ya Tokadı Yapıştır!`;
+        document.getElementById('slapFace').textContent=loser.avatar;
+        document.getElementById('slapTimer').textContent=Math.max(0,S.slapTimeLeft);
+        document.getElementById('slapCombo').textContent=S.slapCombo;
+        document.getElementById('toVoteBtn').classList.toggle('hidden', S.slapTimeLeft>0);
+      } else if(S.phase==='vote'){
+        document.getElementById('modalVote').classList.remove('hidden');
+        const loser=S.players[S.lastLoserIdx];
+        document.getElementById('voteHeading').textContent=`${loser.name} İçin Lakap Seç`;
+        document.getElementById('voteSub').textContent=S.kingIdx===S.meIdx?'👑 Masanın Ağası olarak tek başına seçiyorsun!':'Eşit oylama — tüm oyuncular oy veriyor.';
+        document.getElementById('nickOptions').innerHTML=S.nicknames.map(n=>`<button data-n="${n.id}" class="v-opt w-full text-left px-3 py-2 rounded-xl bg-white/5 hover:bg-amber-500/20 border border-white/15 flex items-center gap-2"><span class="text-xl">${n.icon}</span><div><div class="text-xs font-black text-amber-200">${n.label}</div><div class="text-[10px] text-slate-300">${n.desc}</div></div></button>`).join('');
+        document.querySelectorAll('.v-opt').forEach(b=>b.addEventListener('click',()=>{ socket.emit('castVote',{nickId:b.dataset.n}); document.querySelectorAll('.v-opt').forEach(x=>x.disabled=true); }));
+      } else if(S.phase==='final'){
+        document.getElementById('modalFinal').classList.remove('hidden');
+        const sorted=[...S.players].sort((a,b)=>a.score-b.score);
+        document.getElementById('finalTitle').textContent=`${sorted[0].avatar} ${sorted[0].name} Şampiyon!`;
+        document.getElementById('finalStandings').innerHTML=sorted.map((p,i)=>`<div class="flex justify-between px-3 py-2 rounded-xl ${i===0?'bg-amber-500/25 border border-amber-400':'bg-white/5'} text-xs font-bold"><span>${i+1}. ${p.avatar} ${p.name}</span><span>${p.score} pt</span></div>`).join('');
+      }
+    }
+
+    // Drag & Drop for Istaka reorder + discard to Yerden
+    function beginDrag(e, cardId, fromIdx){
+      if(!S || S.phase!=='playing') return;
+      const card=S.myHand[fromIdx]; if(!card) return;
+      let sx=e.clientX, sy=e.clientY, moved=false, ghost=null, targetSlot=fromIdx, dropDiscard=false;
+      const onMove=(ev)=>{
+        if(!moved && Math.hypot(ev.clientX-sx, ev.clientY-sy)>8){
+          moved=true;
+          const w=document.createElement('div'); w.innerHTML=cardHTML(card,'drag-ghost'); ghost=w.firstElementChild; document.body.appendChild(ghost);
+        }
+        if(moved && ghost){
+          ghost.style.left=ev.clientX+'px'; ghost.style.top=ev.clientY+'px';
+          document.querySelectorAll('.drop-target-slot').forEach(x=>x.classList.remove('drop-target-slot'));
+          document.getElementById('discardPileBtn').classList.remove('discard-drop-active');
+          const els=document.elementsFromPoint(ev.clientX, ev.clientY);
+          if(els.some(x=>x.id==='discardPileBtn'||x.id==='topDiscardWrap') && S.currentTurn===S.meIdx && S.hasDrawn){
+            document.getElementById('discardPileBtn').classList.add('discard-drop-active'); dropDiscard=true;
+          } else {
+            dropDiscard=false;
+            const hit=els.find(x=>x.dataset && x.dataset.slot!==undefined);
+            if(hit){ hit.classList.add('drop-target-slot'); targetSlot=Number(hit.dataset.slot); }
+          }
+        }
+      };
+      const onUp=()=>{
+        window.removeEventListener('pointermove',onMove); window.removeEventListener('pointerup',onUp); window.removeEventListener('pointercancel',onUp);
+        document.querySelectorAll('.drop-target-slot').forEach(x=>x.classList.remove('drop-target-slot'));
+        document.getElementById('discardPileBtn').classList.remove('discard-drop-active');
+        if(ghost) ghost.remove();
+        if(moved){
+          if(dropDiscard){ socket.emit('discardCard',{cardId}); selectedCardId=null; playCard(); }
+          else if(targetSlot!==fromIdx){
+            const ids=S.myHand.map(x=>x.id);
+            const [m]=ids.splice(fromIdx,1);
+            ids.splice(Math.min(ids.length,targetSlot),0,m);
+            socket.emit('reorderHand',{orderedIds:ids}); playCard();
+          }
+        } else {
+          selectedCardId=(selectedCardId===cardId)?null:cardId; playCard(); render();
+        }
+      };
+      window.addEventListener('pointermove',onMove); window.addEventListener('pointerup',onUp); window.addEventListener('pointercancel',onUp);
+    }
+
+    // Pile drag/tap to draw
+    ['deckBtn','discardPileBtn'].forEach(id=>{
+      const src=id==='deckBtn'?'deck':'discard';
+      document.getElementById(id).addEventListener('click',()=>{ if(S && S.currentTurn===S.meIdx && !S.hasDrawn){ socket.emit('drawCard',{source:src,insertSlot:null}); playCard(); } });
+    });
+
+    document.getElementById('discardBtn').addEventListener('click',()=>{ if(selectedCardId!==null){ socket.emit('discardCard',{cardId:selectedCardId}); selectedCardId=null; playCard(); } });
+    document.getElementById('gostergeBtn').addEventListener('click',()=>socket.emit('showGosterge'));
+    document.getElementById('doubleOkeyBtn').addEventListener('click',()=>socket.emit('showDoubleOkey'));
+    document.getElementById('okeyDonBtn').addEventListener('click',()=>socket.emit('toggleFlag',{flag:'okeyDon'}));
+    document.getElementById('turBtn').addEventListener('click',()=>socket.emit('toggleFlag',{flag:'tur'}));
+    document.getElementById('ciftModeBtn').addEventListener('click',()=>socket.emit('toggleFlag',{flag:'cift'}));
+    document.getElementById('autoGroupBtn').addEventListener('click',()=>{
+      if(!S) return;
+      const sorted=[...S.myHand].sort((a,b)=>a.suit.localeCompare(b.suit)||a.num-b.num);
+      socket.emit('reorderHand',{orderedIds:sorted.map(c=>c.id)}); playCard();
+    });
+
+    document.getElementById('toSlapBtn').addEventListener('click',()=>socket.emit('startSlapPhase'));
+    document.getElementById('slapTarget').addEventListener('click',()=>socket.emit('slapHit',{weapon:slapWeapon}));
+    document.querySelectorAll('.w-btn').forEach(b=>b.addEventListener('click',()=>{ slapWeapon=b.dataset.weapon; document.querySelectorAll('.w-btn').forEach(x=>x.className='w-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 border border-white/15'); b.className='w-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/30 border-2 border-amber-400'; }));
+    document.getElementById('toVoteBtn').addEventListener('click',()=>socket.emit('openVoteOrFinal'));
+    document.getElementById('nextRoundBtn').addEventListener('click',()=>socket.emit('nextRound'));
+    document.getElementById('restartMatchBtn').addEventListener('click',()=>socket.emit('restartMatch'));
+    document.getElementById('themeBtn').addEventListener('click',()=>document.getElementById('themePicker').classList.toggle('hidden'));
+    document.querySelectorAll('.theme-opt').forEach(b=>b.addEventListener('click',()=>{ socket.emit('changeTheme',{theme:b.dataset.theme}); document.getElementById('themePicker').classList.add('hidden'); }));
+    document.getElementById('bellBtn').addEventListener('click',()=>socket.emit('ringBell'));
+    document.getElementById('muteBtn').addEventListener('click',()=>{ isMuted=!isMuted; document.getElementById('muteBtn').textContent=isMuted?'🔇':'🔊'; });
+
+    socket.on('state',(st)=>{ S=st; render(); });
+    socket.on('tick',({timeLeft,turnIdx})=>{ document.getElementById('turnTimerVal').textContent=Math.max(0,timeLeft); if(S && turnIdx===S.meIdx && timeLeft<=10 && timeLeft>0) playTick(timeLeft<=3); });
+    socket.on('bubble',({idx,text})=>{ const el=document.getElementById(`bubble-${idx}`); if(el){ el.textContent=text; el.classList.remove('hidden'); setTimeout(()=>el.classList.add('hidden'),2000); } });
+    socket.on('slapTick',({timeLeft})=>{ if(S) S.slapTimeLeft=timeLeft; document.getElementById('slapTimer').textContent=Math.max(0,timeLeft); if(timeLeft<=0) document.getElementById('toVoteBtn').classList.remove('hidden'); });
+    socket.on('slapFx',({weapon,combo,hitterName})=>{
+      playWeapon(weapon);
+      document.getElementById('slapCombo').textContent=combo;
+      document.getElementById('slapQuip').textContent=`${hitterName} ${weapon} vurdu!`;
+      const c=document.getElementById('phaseModalCard'); c.classList.remove('shake-now'); void c.offsetWidth; c.classList.add('shake-now');
+      const n=document.createElement('div'); n.className='slap-fx text-6xl absolute'; n.textContent=weapon; document.getElementById('slapFxLayer').appendChild(n); setTimeout(()=>n.remove(),550);
+    });
+    socket.on('voteDone',({nickId,byKing,loserName})=>{
+      const info=S.nicknames.find(n=>n.id===nickId);
+      document.getElementById('voteResultBox').textContent=byKing?`👑 Masanın Ağası kararı: ${loserName} → ${info.icon} ${info.label}!`:`🗳️ Oylama sonucu: ${loserName} → ${info.icon} ${info.label}!`;
+      document.getElementById('voteResultBox').classList.remove('hidden');
+      document.getElementById('nextRoundBtn').classList.remove('hidden');
+    });
+    socket.on('bell',({name})=>{ tone(1320,0.4,'sine',0.15); document.getElementById('statusToast').textContent=`🔔 ${name}: "Hadi seri!"`; });
+  </script>
+</body>
+</html>
